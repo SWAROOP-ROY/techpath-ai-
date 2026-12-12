@@ -1,0 +1,28 @@
+name: Deploy Backend to Hugging Face Spaces
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - "backend/**"
+      - ".github/workflows/deploy-hf.yml"
+  workflow_dispatch:
+
+jobs:
+  sync-to-hf:
+    runs-on: ubuntu-latest
+    # Runs only if HF_TOKEN and HF_SPACE are configured in GitHub Repository Secrets
+    if: ${{ secrets.HF_TOKEN != '' && vars.HF_SPACE != '' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Push backend subtree to Hugging Face Space
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_SPACE: ${{ vars.HF_SPACE }}
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git subtree split --prefix backend -b hf-deploy
+          git push --force https://user:${HF_TOKEN}@huggingface.co/spaces/${HF_SPACE} hf-deploy:main
