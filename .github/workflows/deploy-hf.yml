@@ -11,8 +11,8 @@ on:
 jobs:
   sync-to-hf:
     runs-on: ubuntu-latest
-    # Runs only if HF_TOKEN and HF_SPACE are configured in GitHub Repository Secrets
-    if: ${{ secrets.HF_TOKEN != '' && vars.HF_SPACE != '' }}
+    # Runs when HF_SPACE repo variable is configured (and HF_TOKEN secret is set)
+    if: ${{ vars.HF_SPACE != '' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -22,6 +22,10 @@ jobs:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           HF_SPACE: ${{ vars.HF_SPACE }}
         run: |
+          if [ -z "$HF_TOKEN" ]; then
+            echo "HF_TOKEN secret is not set; skipping Hugging Face deployment."
+            exit 0
+          fi
           git config user.name "github-actions"
           git config user.email "actions@github.com"
           git subtree split --prefix backend -b hf-deploy
