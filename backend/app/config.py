@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     anthropic_api_key: str = ""
     llm_model: str = "gemini-3.5-flash-lite"
 
+    embed_provider: str = "local"  # "local" (sentence-transformers) or "gemini" (low-RAM cloud)
     embed_model: str = "sentence-transformers/all-MiniLM-L6-v2"
     chroma_path: str = "./chroma_store"
     uploads_dir: str = "./uploads"

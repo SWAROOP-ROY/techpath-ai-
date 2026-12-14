@@ -19,7 +19,8 @@ async def lifespan(app: FastAPI):
     try:
         await ensure_indexes()
         await seed_all()
-        await run_in_threadpool(get_embedder)
+        if settings.embed_provider.lower().strip() == "local":
+            await run_in_threadpool(get_embedder)
     except Exception as exc:
         # Allow app startup even if DB is temporarily unreachable during unit tests
         print(f"[startup] Warning during DB init/seed: {exc}")

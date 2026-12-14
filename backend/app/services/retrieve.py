@@ -1,5 +1,5 @@
 from ..config import settings
-from .ingest import get_collection, get_embedder
+from .ingest import embed_texts, get_collection
 
 
 def retrieve(query: str, k: int = 0, category: str = "") -> list[dict]:
@@ -10,8 +10,7 @@ def retrieve(query: str, k: int = 0, category: str = "") -> list[dict]:
         return []
 
     k = min(k or settings.top_k, total)
-    embedder = get_embedder()
-    vec = embedder.encode([query], normalize_embeddings=True).tolist()
+    vec = embed_texts([query])
 
     res = collection.query(
         query_embeddings=vec,

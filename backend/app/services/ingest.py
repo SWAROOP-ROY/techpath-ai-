@@ -1,21 +1,71 @@
 from datetime import datetime, timezone
+import math
 import re
 from typing import Any
 import chromadb
+import httpx
 import pymupdf
-from sentence_transformers import SentenceTransformer
 from ..config import settings
 
-_embedder: SentenceTransformer | None = None
+_embedder: Any = None
 _client: Any = None
 _collection: Any = None
 
 
-def get_embedder() -> SentenceTransformer:
+def get_embedder():
     global _embedder
     if _embedder is None:
+        from sentence_transformers import SentenceTransformer
+
         _embedder = SentenceTransformer(settings.embed_model)
     return _embedder
+
+
+def _l2_normalize(vec: list[float]) -> list[float]:
+    norm = math.sqrt(sum(x * x for x in vec))
+    return [x / norm for x in vec] if norm else vec
+
+
+def embed_texts(texts: list[str]) -> list[list[float]]:
+    """Embed texts using local SentenceTransformer or lightweight Gemini Embeddings API."""
+    if not texts:
+        return []
+
+    if settings.embed_provider.lower().strip() == "gemini":
+        api_key = settings.resolved_llm_api_key().strip()
+        if not api_key or api_key.startswith("your-"):
+            raise RuntimeError("LLM_API_KEY is required when EMBED_PROVIDER=gemini.")
+        url = (
+            "https://generativelanguage.googleapis.com/v1beta/models/"
+            "gemini-embedding-001:batchEmbedContents"
+        )
+        requests_payload = [
+            {
+                "model": "models/gemini-embedding-001",
+                "content": {"parts": [{"text": t}]},
+                "outputDimensionality": 384,
+            }
+            for t in texts
+        ]
+        vectors: list[list[float]] = []
+        with httpx.Client(timeout=60.0) as client:
+            for start in range(0, len(requests_payload), 50):
+                batch = requests_payload[start : start + 50]
+                resp = client.post(
+                    url,
+                    headers={"x-goog-api-key": api_key},
+                    json={"requests": batch},
+                )
+                if resp.is_error:
+                    raise RuntimeError(
+                        f"Gemini Embedding HTTP {resp.status_code}: {resp.text[:200]}"
+                    )
+                for item in resp.json().get("embeddings", []):
+                    vectors.append(_l2_normalize(item["values"]))
+        return vectors
+
+    embedder = get_embedder()
+    return embedder.encode(texts, normalize_embeddings=True).tolist()
 
 
 def get_collection():
@@ -105,7 +155,6 @@ def ingest(doc_id: str, title: str, category: str, path: str) -> int:
     if not texts:
         return 0
 
-    embedder = get_embedder()
-    vectors = embedder.encode(texts, normalize_embeddings=True).tolist()
+    vectors = embed_texts(texts)
     collection.add(ids=ids, documents=texts, embeddings=vectors, metadatas=metas)
     return len(ids)
