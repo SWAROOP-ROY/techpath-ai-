@@ -1,7 +1,7 @@
 from motor.motor_asyncio import AsyncIOMotorClient
 from .config import settings
 
-client = AsyncIOMotorClient(settings.mongo_uri, serverSelectionTimeoutMS=5000)
+client = AsyncIOMotorClient(settings.mongo_uri, serverSelectionTimeoutMS=10000)
 db = client[settings.mongo_db]
 
 
